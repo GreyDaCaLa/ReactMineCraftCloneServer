@@ -50,6 +50,14 @@ io.on("connection", (socket) => {
     io.emit("S_BlocksReset", {});
   });
 
+  socket.on("C_SetName", (params) => {
+    update_WorldPlayers("name", {
+      worldname: params.worldname,
+      playernum: socket.data.playernum,
+      name: String(params.name || "").slice(0, 16) || "Player",
+    });
+  });
+
   socket.on("C_UpdateMove", (params) => {
     // identity comes from the socket, not from the client payload
     update_WorldPlayers("move", {
