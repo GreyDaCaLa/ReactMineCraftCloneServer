@@ -1,138 +1,106 @@
 const Worlds = {
-    def:{
-        cubes: [],
-        players:{},
-        pcount: 0,
-    }
+  def: {
+    cubes: [], // blocks added relative to the generated terrain
+    removed: [], // positions of generated-terrain blocks that were removed
+    players: {},
+    pcount: 0,
+  },
 };
 
-
-
-function create_World(params) {
-//   let fixedname = params.givenName.trim().toLowerCase();
+function samePos(a, b) {
+  return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
 }
 
-function del_World(gName){
-  console.log("---Deleting game?")
-
-  let gone = false
-
-  if(games[gName]){
-    let plyrs = games[gName].players
-
-    if(plyrs.length==2){
-
-      if(plyrs[0]=='-PLG-' && plyrs[1]=='-PLG-'){
-        delete games[gName]
-        gone = true
-      }
-
-    }
-
-    if(plyrs.length==4){
-
-      if(plyrs[0]=='-PLG-' && plyrs[1]=='-PLG-' && plyrs[2]=='-PLG-' && plyrs[3]=='-PLG-'){
-        delete games[gName]
-        gone = true
-      }
-      
-    }
-
-
-    
-  }
-
-  if(gone){
-    console.log(`game ${gName} has been deleted`)
-  }else{
-    console.log(`game ${gName} still lives`)
-  }
-
-
+function worldFor(params = {}) {
+  return params.worldname ? params.worldname : "def";
 }
 
-function update_WorldCubes(type,params){
-    /* from useStore
-    let params ={
+function update_WorldCubes(type, params) {
+  /* from useStore
+    let params = {
         worldname: null,
         pos: [x,y,z],
         key: nanoid(),
         texture: texture,
-        
     }
     */
-   let worldname = params.worldname?params.worldname:'def'
-   console.log("Cubes - UPDATE: ",type, params.pos, worldname)
+  const worldname = worldFor(params);
 
-    switch(type){
-        case 'add':
-            Worlds[worldname].cubes =[...Worlds[worldname].cubes,{
-                key: params.key,
-                pos: params.pos,
-                texture: params.texture,
-            }] 
-            break;
-        case 'remove':
-            let x = params.pos[0]
-            let y = params.pos[1]
-            let z = params.pos[2]
-            Worlds[worldname].cubes=Worlds[worldname].cubes.filter(cube => {
-				const [X, Y, Z] = cube.pos
-				return X !== x || Y !== y || Z !== z
-            })
-            break;
-        case 'reset':
-            Worlds[worldname].cubes = []
-            break;
-        default:
+  const world = Worlds[worldname];
 
-            break;
+  switch (type) {
+    case "add":
+      world.cubes.push({
+        key: params.key,
+        pos: params.pos,
+        texture: params.texture,
+      });
+      // adding over a removed terrain spot un-removes it
+      world.removed = world.removed.filter((p) => !samePos(p, params.pos));
+      break;
+    case "remove": {
+      const before = world.cubes.length;
+      world.cubes = world.cubes.filter((cube) => !samePos(cube.pos, params.pos));
+      if (world.cubes.length === before) {
+        // nothing matched, so this was a generated-terrain block
+        world.removed.push(params.pos);
+      }
+      break;
     }
+    case "reset":
+      world.cubes = [];
+      world.removed = [];
+      break;
+    default:
+      break;
+  }
 
-
-    return Worlds[worldname].cubes
-
+  return world.cubes;
 }
 
-function update_WorldPlayers(type,params){
+// registers a new player and returns their player number
+function add_WorldPlayer(params) {
+  const worldname = worldFor(params);
+  const pc = ++Worlds[worldname].pcount;
+  Worlds[worldname].players[pc] = { pos: params.pos };
+  return pc;
+}
+
+function update_WorldPlayers(type, params) {
   /* from useStore
-		let params ={
+		let params = {
 			worldname: null,
 			playernum,
 			pos,
-
 		}
   */
- let worldname = params.worldname?params.worldname:'def'
-//  console.log("Player-UPDATE: ",type, params.pos, worldname)
+  const worldname = worldFor(params);
 
-  switch(type){
-      case 'add':
-        let pc = ++Worlds[worldname].pcount
-          Worlds[worldname].players[pc]={
-            pos:params.pos
-          }
-          break;
-      case 'remove':
-        delete Worlds[worldname].players[params.playernum];
-          break;
-      case 'move':
-          Worlds[worldname].players[params.playernum]={
-            pos:params.pos
-          }
-          break;
-      default:
+  const players = Worlds[worldname].players;
 
-          break;
+  switch (type) {
+    case "remove":
+      delete players[params.playernum];
+      break;
+    case "move":
+      players[params.playernum] = {
+        ...players[params.playernum],
+        pos: params.pos,
+      };
+      break;
+    case "name":
+      if (players[params.playernum]) {
+        players[params.playernum].name = params.name;
+      }
+      break;
+    default:
+      break;
   }
 
-
-  return Worlds[worldname].players
-
+  return players;
 }
 
-function get_WorldContent(name='def') {
-
+function get_WorldContent(name = "def") {
   const world = Worlds[name.trim().toLowerCase()];
 
   if (!world) {
@@ -142,13 +110,14 @@ function get_WorldContent(name='def') {
   return { ...world };
 }
 
-function get_AllWorlds (){
-  return {...Worlds}
+function get_AllWorlds() {
+  return { ...Worlds };
 }
 
 export {
-    get_WorldContent,
-    update_WorldCubes,
-    update_WorldPlayers,
-    get_AllWorlds,
+  get_WorldContent,
+  update_WorldCubes,
+  update_WorldPlayers,
+  add_WorldPlayer,
+  get_AllWorlds,
 };
