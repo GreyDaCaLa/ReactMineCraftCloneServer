@@ -67,6 +67,16 @@ io.on("connection", (socket) => {
     });
   });
 
+  // chat relay: forward to everyone EXCEPT the sender. The sender already shows
+  // their own line optimistically (client online_sendChat), so echoing it back
+  // would duplicate it -- same pattern as the block broadcasts above.
+  socket.on("C_chat", (params) => {
+    const name = String(params?.name || "").slice(0, 16) || "Player";
+    const text = String(params?.text || "").slice(0, 120);
+    if (!text) return;
+    socket.broadcast.emit("S_chat", { name, text });
+  });
+
   function removePlayer() {
     if (socket.data.playernum != null) {
       update_WorldPlayers("remove", { playernum: socket.data.playernum });
